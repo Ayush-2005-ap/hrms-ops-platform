@@ -1,0 +1,224 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+
+// ======================
+// COMPANY (SaaS Ready)
+// ======================
+model Company {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users     User[]
+  tasks     Task[]
+  tickets   Ticket[]
+  assets    Asset[]
+}
+
+// ======================
+// ROLE
+// ======================
+model Role {
+  id    String @id @default(uuid())
+  name  String @unique // SUPER_ADMIN, CEO, HR, MANAGER, TL, EMPLOYEE
+
+  users User[]
+}
+
+// ======================
+// USER
+// ======================
+
+model User {
+  id            String   @id @default(uuid())
+  companyId     String
+  roleId        String
+  mentorId      String?  // Reporting Manager
+  name          String
+  email         String   @unique
+  password      String?
+  otp           String?
+  otpExpiry     DateTime?
+  isVerified    Boolean  @default(false)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  company       Company  @relation(fields: [companyId], references: [id])
+  role          Role     @relation(fields: [roleId], references: [id])
+  mentor        User?    @relation("MentorRelation", fields: [mentorId], references: [id])
+  mentees       User[]   @relation("MentorRelation")
+
+  attendances      Attendance[]
+  leaves           Leave[]
+  tasksReported    Task[]            @relation("TaskReporter")
+  taskAssignees    TaskAssignee[]
+  workLogs         WorkLog[]
+  tickets          Ticket[]
+  assetAssignments AssetAssignment[]
+  documents        Document[]
+}
+
+// ======================
+// ATTENDANCE
+// ======================
+model Attendance {
+  id         String   @id @default(uuid())
+  userId     String
+  checkIn    DateTime
+  checkOut   DateTime?
+  totalHours Float?
+  overridden Boolean  @default(false)
+
+  user       User     @relation(fields: [userId], references: [id])
+  createdAt  DateTime @default(now())
+}
+
+// ======================
+// LEAVE TYPE
+// ======================
+model LeaveType {
+  id        String @id @default(uuid())
+  name      String // Casual, Emergency, Earned
+
+  leaves    Leave[]
+}
+
+// ======================
+// LEAVE
+// ======================
+model Leave {
+  id           String   @id @default(uuid())
+  userId       String
+  leaveTypeId  String
+  startDate    DateTime
+  endDate      DateTime
+  reason       String
+  status       String   // PENDING, APPROVED, REJECTED
+  approvedById String?  // Mentor
+
+  createdAt    DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id])
+  leaveType    LeaveType @relation(fields: [leaveTypeId], references: [id])
+}
+
+// ======================
+// TICKET
+// ======================
+model Ticket {
+  id          String   @id @default(uuid())
+  companyId   String
+  userId      String
+  department  String   // HR, IT, ADMIN
+  priority    String   // LOW, MEDIUM, HIGH, URGENT
+  title       String
+  description String
+  status      String   // OPEN, IN_PROGRESS, CLOSED
+
+  createdAt   DateTime @default(now())
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  user        User     @relation(fields: [userId], references: [id])
+}
+
+// ======================
+// ASSET
+// ======================
+model Asset {
+  id          String   @id @default(uuid())
+  companyId   String
+  name        String
+  serialNo    String?
+  status      String   // AVAILABLE, ASSIGNED, MAINTENANCE
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  assignments AssetAssignment[]
+}
+
+// ======================
+// ASSET ASSIGNMENT (Lifecycle Tracking)
+// ======================
+model AssetAssignment {
+  id        String   @id @default(uuid())
+  assetId   String
+  userId    String
+  assignedAt DateTime @default(now())
+  returnedAt DateTime?
+
+  asset     Asset     @relation(fields: [assetId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+}
+
+// ======================
+// TASK (JIRA-Like)
+// ======================
+model Task {
+  id          String   @id @default(uuid())
+  companyId   String
+  reporterId  String
+  title       String
+  description String
+  status      String   // TODO, IN_PROGRESS, DONE
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  reporter    User     @relation("TaskReporter", fields: [reporterId], references: [id])
+  assignees   TaskAssignee[]
+  workLogs    WorkLog[]
+}
+
+// ======================
+// MULTIPLE ASSIGNEES
+// ======================
+model TaskAssignee {
+  id      String @id @default(uuid())
+  taskId  String
+  userId  String
+
+  task    Task   @relation(fields: [taskId], references: [id])
+  user    User   @relation(fields: [userId], references: [id])
+}
+
+// ======================
+// WORK LOG
+// ======================
+model WorkLog {
+  id        String   @id @default(uuid())
+  userId    String
+  taskId    String?
+  content   String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+  task      Task?    @relation(fields: [taskId], references: [id])
+}
+
+// ======================
+// DOCUMENTS (Onboarding)
+// ======================
+model Document {
+  id        String   @id @default(uuid())
+  userId    String
+  fileUrl   String
+  verified  Boolean  @default(false)
+
+  user      User     @relation(fields: [userId], references: [id])
+}

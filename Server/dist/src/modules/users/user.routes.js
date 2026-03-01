@@ -1,0 +1,12 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const user_controller_1 = require("./user.controller");
+const auth_middleware_1 = require("../../common/middleware/auth.middleware");
+const hierarchy_controller_1 = require("./hierarchy.controller");
+const router = (0, express_1.Router)();
+router.post("/create", auth_middleware_1.authenticate, (0, auth_middleware_1.authorize)("SUPER_ADMIN", "HR"), user_controller_1.createUser);
+router.get("/me", auth_middleware_1.authenticate, hierarchy_controller_1.profile);
+router.get("/my-team", auth_middleware_1.authenticate, hierarchy_controller_1.myTeam);
+router.get("/hierarchy", auth_middleware_1.authenticate, hierarchy_controller_1.hierarchy);
+exports.default = router;
